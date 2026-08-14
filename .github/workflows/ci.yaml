@@ -13,7 +13,11 @@ on:
     branches: [main]
 
 env:
-  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/sample-app
+  # Hardcoded lowercase to match charts/sample-app/values.yaml's
+  # image.repository -- GHCR requires a lowercase repo name, and GitHub
+  # Actions expressions have no built-in lower() to derive this from
+  # github.repository_owner ("SHAHEER-D").
+  IMAGE_NAME: ghcr.io/shaheer-d/sample-app
 
 jobs:
   test:

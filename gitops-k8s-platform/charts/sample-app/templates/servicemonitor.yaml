@@ -1,0 +1,24 @@
+{{/*
+ServiceMonitor is a CRD kube-prometheus-stack installs (Layer 6) — it's
+what tells Prometheus "scrape this Service's /metrics endpoint every
+N seconds." Guarded behind .Values.monitoring.enabled so this chart
+still installs cleanly on a cluster that doesn't have Prometheus
+Operator's CRDs yet (e.g. if you ever deploy sample-app before
+kube-prometheus-stack).
+*/}}
+{{- if .Values.monitoring.enabled -}}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "sample-app.fullname" . }}
+  labels:
+    {{- include "sample-app.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "sample-app.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: {{ .Values.monitoring.path }}
+      interval: {{ .Values.monitoring.interval }}
+{{- end }}

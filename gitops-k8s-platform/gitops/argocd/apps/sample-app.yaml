@@ -1,0 +1,32 @@
+# One Application per deployed app+environment combination. This one
+# tells ArgoCD: "render charts/sample-app with environments/dev.yaml
+# layered on top, and keep the `sample-app` namespace matching that,
+# forever, automatically." Because this file itself lives under
+# gitops/argocd/apps/, the root-app.yaml (app-of-apps) picks it up with
+# zero extra steps.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sample-app-dev
+  namespace: argocd
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/SHAHEER-D/gitops-k8s-platform.git
+    targetRevision: main
+    path: charts/sample-app
+    helm:
+      valueFiles:
+        - environments/dev.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sample-app
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -1,0 +1,20 @@
+# promtail runs as a DaemonSet (one pod per node) and tails every
+# container's logs on that node, forwarding them to Loki. The chart's
+# own default `clients[0].url` (http://loki-gateway/loki/api/v1/push)
+# already matches this project's Loki release name + namespace, so
+# there's very little to override here — which is itself worth noting:
+# most of what makes this "just work" is naming the Loki release `loki`
+# and putting both in the same `observability` namespace.
+#
+# Note: this chart is marked deprecated upstream in favor of Grafana
+# Alloy (see docs/05-observability.md for why this project still uses
+# it — short version: far simpler, well-understood YAML config, still
+# fully functional, and extremely common in real existing infrastructure
+# you're likely to encounter on the job).
+resources:
+  requests:
+    cpu: 25m
+    memory: 32Mi
+  limits:
+    cpu: 100m
+    memory: 128Mi

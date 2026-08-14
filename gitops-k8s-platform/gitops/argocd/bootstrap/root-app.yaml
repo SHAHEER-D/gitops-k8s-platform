@@ -1,0 +1,35 @@
+# The ONE Application a human ever applies by hand. Its job is only to
+# watch a DIRECTORY of other Application manifests (gitops/argocd/apps/)
+# and keep whatever's in there registered with ArgoCD. This is the
+# "app of apps" pattern: adding a new app to the whole platform is
+# "add one file under gitops/argocd/apps/", not "run another install
+# command."
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root-app-of-apps
+  namespace: argocd
+  # Prevents this Application itself from being deleted by an accidental
+  # `argocd app delete --cascade` sweep of everything it manages.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/SHAHEER-D/gitops-k8s-platform.git
+    targetRevision: main
+    path: gitops/argocd/apps
+    directory:
+      recurse: true   # pick up every *.yaml Application manifest in this folder
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+
+  syncPolicy:
+    automated:
+      prune: true      # remove resources whose manifest was deleted from Git
+      selfHeal: true    # revert any manual/out-of-band change back to Git's state
+    syncOptions:
+      - CreateNamespace=true

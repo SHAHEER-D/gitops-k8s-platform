@@ -1,0 +1,90 @@
+# Default values for sample-app. These are the chart's OWN defaults —
+# think of them as "what a sane, minimal deployment looks like" if
+# nobody overrides anything. Each file under environments/ overrides
+# only the handful of values that actually differ for that environment
+# (replica count, image tag, resource limits, ingress host) — everything
+# else is inherited from here. That's the entire point of templating:
+# one source of truth for *structure*, values files control *what varies*.
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/shaheer-d/sample-app   # matches github.repository_owner (lowercased) used in .github/workflows/ci.yaml
+  tag: ""                                    # set explicitly per environment/by CI — never "latest"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  fsGroup: 10001
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+  host: sample-app.local
+  path: /
+  tls: []
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+# Kubernetes probes. Both point at the /healthz endpoint the app
+# exposes for exactly this purpose.
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+
+readinessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  initialDelaySeconds: 3
+  periodSeconds: 5
+
+monitoring:
+  enabled: true
+  path: /metrics
+  interval: 30s
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 75
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Extra environment variables merged into the container. APP_VERSION is
+# set separately from image.tag by the deployment template itself, so
+# the app's /` endpoint always reports the version actually running.
+extraEnv: []

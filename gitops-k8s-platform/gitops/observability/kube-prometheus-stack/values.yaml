@@ -1,0 +1,58 @@
+# Values layered onto the upstream kube-prometheus-stack chart (which we
+# never fork or copy — ArgoCD pulls it live from prometheus-community's
+# Helm repo; this file only overrides what a small kind cluster needs
+# different from the chart's own defaults).
+
+grafana:
+  # DEMO ONLY: hardcoded admin password. For anything beyond a local demo,
+  # replace this with an existing Kubernetes Secret
+  # (grafana.admin.existingSecret) — never a plaintext value in Git.
+  adminPassword: "admin"
+
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - grafana.local
+
+  # Auto-provisions Loki as a Grafana data source, so metrics (Prometheus)
+  # and logs (Loki) are both queryable from the same Grafana instance —
+  # this is the actual point of running them together instead of as two
+  # disconnected tools.
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      access: proxy
+      url: http://loki-gateway.observability.svc.cluster.local
+
+# Keep Prometheus's own footprint small and ephemeral for a local kind
+# cluster. No storageSpec set = Prometheus's data directory lives in an
+# emptyDir, meaning it does NOT survive a pod restart. That's a fine
+# tradeoff for a demo (you're not running this for weeks); a real
+# environment would set storageSpec with a real StorageClass + PVC.
+prometheus:
+  prometheusSpec:
+    retention: 6h
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    # Lets Prometheus discover ServiceMonitors/PodMonitors created by ANY
+    # Helm release/namespace, not just ones with a specific label the
+    # chart would otherwise require. Simpler default for a single-team
+    # demo cluster; a multi-tenant cluster would scope this down.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi

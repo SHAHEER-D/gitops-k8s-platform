@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: loki
+  namespace: argocd
+spec:
+  project: default
+
+  sources:
+    - repoURL: https://grafana.github.io/helm-charts
+      chart: loki
+      targetRevision: 7.3.0   # check `helm search repo grafana/loki --versions` for newer
+      helm:
+        # Release name matters here: the loki chart's fullname template
+        # produces a "loki-gateway" service specifically when the Helm
+        # release is named "loki" — which is exactly what promtail's
+        # default client URL (http://loki-gateway/...) expects. Keeping
+        # this name is what lets promtail's values file stay this small.
+        releaseName: loki
+        valueFiles:
+          - $values/gitops/observability/loki/values.yaml
+    - repoURL: https://github.com/SHAHEER-D/gitops-k8s-platform.git
+      targetRevision: main
+      ref: values
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: observability
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

@@ -1,0 +1,55 @@
+# SingleBinary ("monolithic") mode runs Loki as one process instead of
+# the chart's default SimpleScalable mode (separate read/write/backend
+# deployments) — the right tradeoff for a local demo cluster: far less
+# memory/CPU, at the cost of not being how you'd horizontally scale
+# Loki in a real high-volume production environment. If this were
+# feeding a real production log volume, SimpleScalable (or fully
+# distributed) mode is what you'd actually run.
+deploymentMode: SingleBinary
+
+loki:
+  auth_enabled: false   # no multi-tenancy needed for a single-app demo cluster
+  commonConfig:
+    replication_factor: 1
+  schemaConfig:
+    configs:
+      - from: "2024-01-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+  storage:
+    type: filesystem
+
+singleBinary:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 512Mi
+  persistence:
+    enabled: false   # emptyDir for the demo — logs don't survive a pod restart, same tradeoff as Prometheus above
+
+# The chart's SimpleScalable-mode components — disable them explicitly
+# since we're running SingleBinary instead; leaving them at chart
+# defaults would otherwise still try to deploy read/write/backend pods.
+read:
+  replicas: 0
+write:
+  replicas: 0
+backend:
+  replicas: 0
+
+# minio is the chart's optional built-in object store, useful for the
+# distributed modes. We're using plain filesystem storage above instead,
+# so it's unnecessary weight on a small kind cluster.
+minio:
+  enabled: false
+
+gateway:
+  enabled: true   # nginx gateway in front of Loki — this is what promtail's values.yaml points at

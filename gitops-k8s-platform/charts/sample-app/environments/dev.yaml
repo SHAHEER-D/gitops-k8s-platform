@@ -1,0 +1,13 @@
+# dev overrides ONLY what differs from values.yaml's defaults. Everything
+# not listed here (probes, security context, resource requests, etc.) is
+# inherited unchanged. Keeping these files short is the point — it makes
+# the diff between environments the actual documentation of how they differ.
+
+replicaCount: 1
+
+image:
+  tag: "dev"   # CI overwrites this with a real tag/SHA on every merge to the dev branch
+
+ingress:
+  enabled: true
+  host: sample-app.dev.local

@@ -1,0 +1,13 @@
+replicaCount: 2
+
+image:
+  tag: "staging"
+
+ingress:
+  enabled: true
+  host: sample-app.staging.local
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4

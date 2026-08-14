@@ -1,0 +1,43 @@
+# Multi-source Application: source #1 is the upstream Helm chart
+# (pulled live from prometheus-community's chart repo, never vendored
+# into our own git history), source #2 is THIS git repo, referenced
+# only so source #1 can pull its values file
+# (gitops/observability/kube-prometheus-stack/values.yaml) from it via
+# the `$values` alias. This is the standard way to run someone else's
+# chart with your own values, fully declaratively.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-prometheus-stack
+  namespace: argocd
+spec:
+  project: default
+
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 86.1.0   # check `helm search repo prometheus-community/kube-prometheus-stack --versions` for newer
+      helm:
+        valueFiles:
+          - $values/gitops/observability/kube-prometheus-stack/values.yaml
+    - repoURL: https://github.com/SHAHEER-D/gitops-k8s-platform.git
+      targetRevision: main
+      ref: values
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: observability
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # kube-prometheus-stack ships a LOT of CRDs (ServiceMonitor,
+      # PrometheusRule, Alertmanager, etc.). A well-known real-world
+      # snag with this exact chart is the combined CRD size exceeding
+      # kubectl's client-side apply annotation limit. ServerSideApply
+      # avoids that entirely — worth knowing this is a real, common fix
+      # people search for the first time they deploy this chart.
+      - ServerSideApply=true

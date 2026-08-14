@@ -1,0 +1,22 @@
+replicaCount: 3
+
+image:
+  tag: "1.0.0"   # prod pins an explicit release tag, never a moving branch tag
+
+ingress:
+  enabled: true
+  host: sample-app.local
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 65
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: sample-app
+description: >
+  Helm chart for the sample-app used to demonstrate this platform's
+  GitOps pipeline. One chart, deployed with different values.yaml per
+  environment (see environments/).
+type: application
+version: 0.1.0        # chart version — bump this when the chart's templates change
+appVersion: "0.1.0"   # app version — informational only, overridden per-deploy by image.tag

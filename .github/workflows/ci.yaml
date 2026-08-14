@@ -28,11 +28,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: apps/sample-app/src/requirements.txt
 
       - name: Install deps
-        run: pip install --no-cache-dir -r requirements.txt ruff pytest
+        run: pip install -r requirements.txt ruff pytest
 
       - name: Lint
         run: ruff check .

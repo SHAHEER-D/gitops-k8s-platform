@@ -6,7 +6,7 @@
 replicaCount: 1
 
 image:
-  tag: "dev"   # CI overwrites this with a real tag/SHA on every merge to the dev branch
+  tag: "27b5b1c"   # CI overwrites this with a real tag/SHA on every merge to the dev branch
 
 ingress:
   enabled: true

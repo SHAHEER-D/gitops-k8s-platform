@@ -1,0 +1,70 @@
+# Layer 5 — promoting to prod. See docs/04-cicd.md for the full
+# rationale. Triggered by `git tag vX.Y.Z && git push --tags`.
+#
+# Re-tags the already-built, already-scanned image from `main` rather
+# than rebuilding — and opens a PR instead of committing directly, so
+# merging it is a deliberate human approval gate for prod.
+
+name: Release (promote to prod)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/sample-app
+
+jobs:
+  promote:
+    name: retag-and-open-pr
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version and the dev tag it was built as
+        id: vars
+        run: |
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull the exact image ci.yaml already built and scanned
+        run: docker pull ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.sha_short }}
+
+      - name: Re-tag with the release version and push (no rebuild)
+        run: |
+          docker tag ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.sha_short }} ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.version }}
+          docker push ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.version }}
+
+      - name: Point prod at the release tag
+        run: |
+          sed -i "s/tag: \".*\"/tag: \"${{ steps.vars.outputs.version }}\"/" charts/sample-app/environments/prod.yaml
+
+      - name: Open PR to promote to prod
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "release: promote sample-app ${{ steps.vars.outputs.version }} to prod"
+          branch: release/${{ steps.vars.outputs.version }}
+          title: "Promote sample-app ${{ steps.vars.outputs.version }} to prod"
+          body: |
+            Re-tags the already-built, already-scanned image
+            `${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.sha_short }}` (the exact
+            bytes that passed CI on `main`) as
+            `${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.version }}` and points
+            `charts/sample-app/environments/prod.yaml` at it.
+
+            Merging this PR is the human approval gate — ArgoCD deploys to
+            prod the moment it lands on `main`.
+          labels: release

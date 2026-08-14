@@ -24,10 +24,11 @@ one `Application` (`root-app.yaml`) — the "app of apps." From that
 point on, ArgoCD is watching `gitops/argocd/apps/` in your Git repo and
 will register/sync anything it finds there completely on its own.
 
-**Before running this**, replace `CHANGE_ME` in both
-`gitops/argocd/bootstrap/root-app.yaml` and
-`gitops/argocd/apps/sample-app.yaml` with your actual GitHub repo URL
-— ArgoCD can't sync from a repo that doesn't exist.
+**Before running this**, make sure `gitops/argocd/bootstrap/root-app.yaml`
+and `gitops/argocd/apps/sample-app.yaml` point at your actual GitHub
+repo URL — ArgoCD can't sync from a repo that doesn't exist. This copy
+already points at `github.com/SHAHEER-D/gitops-k8s-platform`; only
+change it if you fork to a different account.
 
 ## Why "app of apps" instead of registering each app by hand
 

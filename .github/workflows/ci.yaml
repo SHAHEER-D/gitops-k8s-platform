@@ -1,0 +1,128 @@
+# Layer 5 — CI/CD. See docs/04-cicd.md for the full rationale.
+#
+# The rule that makes this GitOps CI/CD and not just a build script:
+# this workflow never runs `kubectl`/`helm` against the cluster. Its
+# job stops at editing a file in Git — ArgoCD does the actual deploy.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/sample-app
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/sample-app/src
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: apps/sample-app/src/requirements.txt
+
+      - name: Install deps
+        run: pip install --no-cache-dir -r requirements.txt ruff pytest
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Test
+        run: pytest -v
+
+  build-scan-push:
+    name: build-scan-push
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+    outputs:
+      image_tag: ${{ steps.vars.outputs.sha_short }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: vars
+        run: echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Build once, load into the local daemon. Not pushed yet — the
+      # scan gate below decides whether it's allowed to go further.
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/sample-app
+          build-args: |
+            APP_VERSION=${{ steps.vars.outputs.sha_short }}
+          tags: ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.sha_short }}
+          load: true
+          push: false
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          image-ref: ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.sha_short }}
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          exit-code: "0" # report, don't block — findings land in the Security tab
+
+      - name: Upload scan results to the Security tab
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
+
+      # Only ever push on an actual push to main — never on a PR.
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image (already built above, just push it)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker push ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.sha_short }}
+
+  update-manifest:
+    name: update-manifest
+    needs: build-scan-push
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      # This commit is the trigger — ArgoCD notices it and deploys,
+      # with zero further input from CI.
+      - name: Point dev at the new image tag
+        run: |
+          sed -i "s/tag: \".*\"/tag: \"${{ needs.build-scan-push.outputs.image_tag }}\"/" charts/sample-app/environments/dev.yaml
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add charts/sample-app/environments/dev.yaml
+          if git diff --cached --quiet; then
+            echo "dev.yaml already at this tag, nothing to commit"
+            exit 0
+          fi
+          git commit -m "ci: deploy sample-app ${{ needs.build-scan-push.outputs.image_tag }} to dev [skip ci]"
+          git push

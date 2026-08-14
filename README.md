@@ -57,13 +57,12 @@ docs/                        the running explanation, written alongside the buil
    kubectl get nodes
    ```
 
-2. **Push this repo to GitHub**, then replace every `CHANGE_ME` with
-   your real repo URL:
-   ```bash
-   grep -rln CHANGE_ME . | xargs sed -i 's|https://github.com/CHANGE_ME/gitops-k8s-platform.git|https://github.com/<you>/<repo>.git|g'
-   ```
-   Also update `charts/sample-app/values.yaml`'s `image.repository` to
-   your real GHCR path (`ghcr.io/<you>/sample-app`). Commit and push.
+2. **Push this repo to GitHub.** This copy already has every
+   `repoURL` (in `gitops/argocd/bootstrap/root-app.yaml` and
+   `gitops/argocd/apps/*.yaml`) and `charts/sample-app/values.yaml`'s
+   `image.repository` pointed at `github.com/SHAHEER-D/gitops-k8s-platform`
+   / `ghcr.io/shaheer-d/sample-app`. If you fork this to a different
+   account, replace those with your own repo URL and GHCR path first.
 
 3. **Bootstrap ArgoCD** — the one manual step, ever:
    ```bash
